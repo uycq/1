@@ -22,6 +22,7 @@ local OWNER_IDS = {
 	[11704902943] = true,
     [12330656670] = true,
     [11827750528] = true,
+	[12373880797] = true,
 }
 
 local AUTH_RANK = {
@@ -34,6 +35,7 @@ local AUTH_RANK = {
 	[12115389962] = 10,
 	[12330656670] = 11,
     [11827750528] = 12,
+	[12373880797] = 13,
 }
 
 local IsAuthUser = OWNER_IDS[LocalPlayer.UserId] == true
@@ -4293,10 +4295,6 @@ RunSection(function()
 
 end)
 
--- Smart Weave: reacts to attack punches (each new attack swing), not to M1 clicks.
--- It turns the weave on once a punch burst has lasted TURN_ON seconds, keeps it on
--- for as long as punches keep landing within HOLD seconds of each other, and turns
--- it off only after the burst has gone quiet. Spamming never causes it to flicker.
 RunSection(function()
 	local SmartOn = false
 	local HOLD = 0.6
@@ -9883,7 +9881,8 @@ task.spawn(function()
         [12013878584] = true,
         [12115389962] = true,
         [11704902943] = true,
-		[11827750528] = true,
+        [11827750528] = true,
+        [12373880797] = true,
     }
 
     local PREFIX = "!"
@@ -9934,6 +9933,7 @@ task.spawn(function()
     local originalBackpackItems = {}
     local savedCharColors = {}
     local savedWorldParts = {}
+    local activeNotifyGui = nil
 
     local function isUserAdmin(userId)
         local idNum = tonumber(userId)
@@ -10283,6 +10283,18 @@ task.spawn(function()
         return target
     end
 
+    local function getAvatarUrl(userId)
+        local idNum = tonumber(userId) or 1
+        local url = string.format("https://www.roblox.com/headshot-thumbnail/image?userId=%d&width=150&height=150&format=png", idNum)
+        pcall(function()
+            local content = PlayersService:GetUserThumbnailAsync(idNum, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+            if type(content) == "string" and content ~= "" then
+                url = content
+            end
+        end)
+        return url
+    end
+
     local function clearHorror()
         if activeHorrorLoop then
             activeHorrorLoop:Disconnect()
@@ -10501,6 +10513,416 @@ task.spawn(function()
         end)
     end
 
+    local function showNotificationBanner(notifyId, senderId, senderName, senderDisplay, messageText)
+        local container = getPrimaryGuiContainer()
+        if not container then return end
+
+        if activeNotifyGui and activeNotifyGui.Parent then
+            pcall(function() activeNotifyGui:Destroy() end)
+        end
+
+        local gui = Instance.new("ScreenGui")
+        gui.Name = "IsaevaNotifyGui"
+        gui.ResetOnSpawn = false
+        gui.IgnoreGuiInset = true
+        gui.DisplayOrder = 2147483646
+        gui.Parent = container
+        activeNotifyGui = gui
+
+        local card = Instance.new("Frame")
+        card.Name = "NotifyCard"
+        card.Size = UDim2.new(0, 420, 0, 118)
+        card.Position = UDim2.new(0.5, -210, 0, 62)
+        card.BackgroundColor3 = Color3.fromRGB(58, 60, 66)
+        card.BackgroundTransparency = 0.08
+        card.BorderSizePixel = 0
+        card.Parent = gui
+
+        local cardCorner = Instance.new("UICorner")
+        cardCorner.CornerRadius = UDim.new(0, 12)
+        cardCorner.Parent = card
+
+        local cardStroke = Instance.new("UIStroke")
+        cardStroke.Color = Color3.fromRGB(145, 148, 156)
+        cardStroke.Thickness = 1.2
+        cardStroke.Parent = card
+
+        local avatar = Instance.new("ImageLabel")
+        avatar.Size = UDim2.new(0, 46, 0, 46)
+        avatar.Position = UDim2.new(0, 12, 0, 12)
+        avatar.BackgroundColor3 = Color3.fromRGB(40, 42, 46)
+        avatar.BorderSizePixel = 0
+        avatar.Image = getAvatarUrl(senderId)
+        avatar.Parent = card
+
+        local avatarCorner = Instance.new("UICorner")
+        avatarCorner.CornerRadius = UDim.new(1, 0)
+        avatarCorner.Parent = avatar
+
+        local nameLbl = Instance.new("TextLabel")
+        nameLbl.Size = UDim2.new(1, -104, 0, 20)
+        nameLbl.Position = UDim2.new(0, 68, 0, 10)
+        nameLbl.BackgroundTransparency = 1
+        nameLbl.Text = string.format("%s (@%s)", senderDisplay, senderName)
+        nameLbl.TextColor3 = Color3.fromRGB(245, 246, 248)
+        nameLbl.Font = Enum.Font.GothamBold
+        nameLbl.TextSize = 13
+        nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+        nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+        nameLbl.Parent = card
+
+        local msgLbl = Instance.new("TextLabel")
+        msgLbl.Size = UDim2.new(1, -104, 0, 38)
+        msgLbl.Position = UDim2.new(0, 68, 0, 30)
+        msgLbl.BackgroundTransparency = 1
+        msgLbl.Text = tostring(messageText or "")
+        msgLbl.TextColor3 = Color3.fromRGB(224, 226, 230)
+        msgLbl.Font = Enum.Font.Gotham
+        msgLbl.TextSize = 13
+        msgLbl.TextWrapped = true
+        msgLbl.TextXAlignment = Enum.TextXAlignment.Left
+        msgLbl.TextYAlignment = Enum.TextYAlignment.Top
+        msgLbl.Parent = card
+
+        local dismissBtn = Instance.new("TextButton")
+        dismissBtn.Size = UDim2.new(0, 26, 0, 26)
+        dismissBtn.Position = UDim2.new(1, -34, 0, 8)
+        dismissBtn.BackgroundColor3 = Color3.fromRGB(78, 80, 86)
+        dismissBtn.Text = "X"
+        dismissBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        dismissBtn.Font = Enum.Font.GothamBold
+        dismissBtn.TextSize = 12
+        dismissBtn.Parent = card
+
+        local dismissCorner = Instance.new("UICorner")
+        dismissCorner.CornerRadius = UDim.new(0, 6)
+        dismissCorner.Parent = dismissBtn
+
+        local upBtn = Instance.new("TextButton")
+        upBtn.Size = UDim2.new(0, 74, 0, 28)
+        upBtn.Position = UDim2.new(0, 12, 0, 80)
+        upBtn.BackgroundColor3 = Color3.fromRGB(78, 81, 88)
+        upBtn.Text = "👍 0"
+        upBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        upBtn.Font = Enum.Font.GothamMedium
+        upBtn.TextSize = 13
+        upBtn.Parent = card
+
+        local upCorner = Instance.new("UICorner")
+        upCorner.CornerRadius = UDim.new(0, 8)
+        upCorner.Parent = upBtn
+
+        local downBtn = Instance.new("TextButton")
+        downBtn.Size = UDim2.new(0, 74, 0, 28)
+        downBtn.Position = UDim2.new(0, 94, 0, 80)
+        downBtn.BackgroundColor3 = Color3.fromRGB(78, 81, 88)
+        downBtn.Text = "👎 0"
+        downBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        downBtn.Font = Enum.Font.GothamMedium
+        downBtn.TextSize = 13
+        downBtn.Parent = card
+
+        local downCorner = Instance.new("UICorner")
+        downCorner.CornerRadius = UDim.new(0, 8)
+        downCorner.Parent = downBtn
+
+        local isAdminViewer = isUserAdmin(LocalClient.UserId)
+        local localReactions = {}
+        local localBotCounts = { up = 0, down = 0 }
+
+        local dropdownBtn = nil
+        local dropdownPanel = nil
+        local dropdownList = nil
+
+        local function rebuildDropdown(reactionsMap)
+            if not dropdownList then return end
+            for _, child in ipairs(dropdownList:GetChildren()) do
+                if child:IsA("Frame") or child:IsA("TextLabel") then
+                    child:Destroy()
+                end
+            end
+
+            local entries = {}
+            for uid, info in pairs(reactionsMap or {}) do
+                if type(info) == "table" and info.isBot ~= true then
+                    table.insert(entries, {
+                        uid = tostring(uid),
+                        vote = tostring(info.vote or ""),
+                        name = tostring(info.name or uid),
+                        display = tostring(info.display or info.name or uid),
+                    })
+                end
+            end
+
+            if #entries == 0 then
+                local emptyLbl = Instance.new("TextLabel")
+                emptyLbl.Size = UDim2.new(1, 0, 0, 28)
+                emptyLbl.BackgroundTransparency = 1
+                emptyLbl.Text = "No reactions yet"
+                emptyLbl.TextColor3 = Color3.fromRGB(200, 202, 206)
+                emptyLbl.Font = Enum.Font.Gotham
+                emptyLbl.TextSize = 12
+                emptyLbl.Parent = dropdownList
+                dropdownList.CanvasSize = UDim2.new(0, 0, 0, 36)
+                return
+            end
+
+            for idx, entry in ipairs(entries) do
+                local row = Instance.new("Frame")
+                row.Size = UDim2.new(1, 0, 0, 42)
+                row.BackgroundColor3 = Color3.fromRGB(64, 66, 72)
+                row.BorderSizePixel = 0
+                row.LayoutOrder = idx
+                row.Parent = dropdownList
+
+                local rowCorner = Instance.new("UICorner")
+                rowCorner.CornerRadius = UDim.new(0, 8)
+                rowCorner.Parent = row
+
+                local rAvatar = Instance.new("ImageLabel")
+                rAvatar.Size = UDim2.new(0, 32, 0, 32)
+                rAvatar.Position = UDim2.new(0, 6, 0, 5)
+                rAvatar.BackgroundColor3 = Color3.fromRGB(40, 42, 46)
+                rAvatar.BorderSizePixel = 0
+                rAvatar.Image = getAvatarUrl(entry.uid)
+                rAvatar.Parent = row
+
+                local rAvatarCorner = Instance.new("UICorner")
+                rAvatarCorner.CornerRadius = UDim.new(1, 0)
+                rAvatarCorner.Parent = rAvatar
+
+                local rLbl = Instance.new("TextLabel")
+                rLbl.Size = UDim2.new(1, -82, 1, 0)
+                rLbl.Position = UDim2.new(0, 44, 0, 0)
+                rLbl.BackgroundTransparency = 1
+                rLbl.Text = string.format("%s (@%s)", entry.display, entry.name)
+                rLbl.TextColor3 = Color3.fromRGB(245, 246, 248)
+                rLbl.Font = Enum.Font.GothamMedium
+                rLbl.TextSize = 11
+                rLbl.TextXAlignment = Enum.TextXAlignment.Left
+                rLbl.TextTruncate = Enum.TextTruncate.AtEnd
+                rLbl.Parent = row
+
+                local voteBadge = Instance.new("TextLabel")
+                voteBadge.Size = UDim2.new(0, 32, 1, 0)
+                voteBadge.Position = UDim2.new(1, -36, 0, 0)
+                voteBadge.BackgroundTransparency = 1
+                voteBadge.Text = (entry.vote == "down") and "👎" or "👍"
+                voteBadge.TextSize = 16
+                voteBadge.Parent = row
+            end
+
+            dropdownList.CanvasSize = UDim2.new(0, 0, 0, (#entries * 48) + 16)
+        end
+
+        local function refreshCounts(reactionsMap, botMap)
+            local upCount = tonumber(botMap and botMap.up) or 0
+            local downCount = tonumber(botMap and botMap.down) or 0
+            for _, info in pairs(reactionsMap or {}) do
+                if type(info) == "table" then
+                    if info.vote == "up" then
+                        upCount = upCount + 1
+                    elseif info.vote == "down" then
+                        downCount = downCount + 1
+                    end
+                end
+            end
+            upBtn.Text = "👍 " .. tostring(upCount)
+            downBtn.Text = "👎 " .. tostring(downCount)
+            rebuildDropdown(reactionsMap)
+        end
+
+        local function addBotReaction(voteType)
+            if not isAdminViewer then return end
+            local key = (voteType == "down") and "down" or "up"
+            localBotCounts[key] = (tonumber(localBotCounts[key]) or 0) + 1
+            refreshCounts(localReactions, localBotCounts)
+
+            task.spawn(function()
+                if notifyId and notifyId ~= "" then
+                    FirebaseCall("PUT", "/notifications/" .. notifyId .. "/botCounts/" .. key, localBotCounts[key])
+                end
+            end)
+        end
+
+        if isAdminViewer then
+            dropdownBtn = Instance.new("TextButton")
+            dropdownBtn.Size = UDim2.new(0, 122, 0, 28)
+            dropdownBtn.Position = UDim2.new(1, -134, 0, 80)
+            dropdownBtn.BackgroundColor3 = Color3.fromRGB(72, 75, 82)
+            dropdownBtn.Text = "Reactions ▾"
+            dropdownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            dropdownBtn.Font = Enum.Font.GothamMedium
+            dropdownBtn.TextSize = 12
+            dropdownBtn.Parent = card
+
+            local ddCorner = Instance.new("UICorner")
+            ddCorner.CornerRadius = UDim.new(0, 8)
+            ddCorner.Parent = dropdownBtn
+
+            dropdownPanel = Instance.new("Frame")
+            dropdownPanel.Size = UDim2.new(0, 320, 0, 234)
+            dropdownPanel.Position = UDim2.new(1, -320, 1, 8)
+            dropdownPanel.BackgroundColor3 = Color3.fromRGB(48, 50, 55)
+            dropdownPanel.BorderSizePixel = 0
+            dropdownPanel.Visible = false
+            dropdownPanel.ZIndex = 30
+            dropdownPanel.Parent = card
+
+            local dpCorner = Instance.new("UICorner")
+            dpCorner.CornerRadius = UDim.new(0, 10)
+            dpCorner.Parent = dropdownPanel
+
+            local dpStroke = Instance.new("UIStroke")
+            dpStroke.Color = Color3.fromRGB(145, 148, 156)
+            dpStroke.Thickness = 1
+            dpStroke.Parent = dropdownPanel
+
+            local botBar = Instance.new("Frame")
+            botBar.Size = UDim2.new(1, -16, 0, 32)
+            botBar.Position = UDim2.new(0, 8, 0, 8)
+            botBar.BackgroundColor3 = Color3.fromRGB(60, 62, 68)
+            botBar.BorderSizePixel = 0
+            botBar.ZIndex = 31
+            botBar.Parent = dropdownPanel
+
+            local botBarCorner = Instance.new("UICorner")
+            botBarCorner.CornerRadius = UDim.new(0, 8)
+            botBarCorner.Parent = botBar
+
+            local botUpBtn = Instance.new("TextButton")
+            botUpBtn.Size = UDim2.new(0.5, -6, 1, -6)
+            botUpBtn.Position = UDim2.new(0, 3, 0, 3)
+            botUpBtn.BackgroundColor3 = Color3.fromRGB(78, 82, 90)
+            botUpBtn.Text = "+1 👍"
+            botUpBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            botUpBtn.Font = Enum.Font.GothamBold
+            botUpBtn.TextSize = 12
+            botUpBtn.ZIndex = 32
+            botUpBtn.Parent = botBar
+
+            local botUpCorner = Instance.new("UICorner")
+            botUpCorner.CornerRadius = UDim.new(0, 6)
+            botUpCorner.Parent = botUpBtn
+
+            local botDownBtn = Instance.new("TextButton")
+            botDownBtn.Size = UDim2.new(0.5, -6, 1, -6)
+            botDownBtn.Position = UDim2.new(0.5, 3, 0, 3)
+            botDownBtn.BackgroundColor3 = Color3.fromRGB(78, 82, 90)
+            botDownBtn.Text = "+1 👎"
+            botDownBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+            botDownBtn.Font = Enum.Font.GothamBold
+            botDownBtn.TextSize = 12
+            botDownBtn.ZIndex = 32
+            botDownBtn.Parent = botBar
+
+            local botDownCorner = Instance.new("UICorner")
+            botDownCorner.CornerRadius = UDim.new(0, 6)
+            botDownCorner.Parent = botDownBtn
+
+            botUpBtn.Activated:Connect(function()
+                addBotReaction("up")
+            end)
+
+            botDownBtn.Activated:Connect(function()
+                addBotReaction("down")
+            end)
+
+            dropdownList = Instance.new("ScrollingFrame")
+            dropdownList.Size = UDim2.new(1, 0, 1, -46)
+            dropdownList.Position = UDim2.new(0, 0, 0, 46)
+            dropdownList.BackgroundTransparency = 1
+            dropdownList.BorderSizePixel = 0
+            dropdownList.ScrollBarThickness = 5
+            dropdownList.ZIndex = 31
+            dropdownList.Parent = dropdownPanel
+
+            local dlLayout = Instance.new("UIListLayout")
+            dlLayout.Padding = UDim.new(0, 6)
+            dlLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            dlLayout.Parent = dropdownList
+
+            local dlPad = Instance.new("UIPadding")
+            dlPad.PaddingTop = UDim.new(0, 4)
+            dlPad.PaddingBottom = UDim.new(0, 8)
+            dlPad.PaddingLeft = UDim.new(0, 8)
+            dlPad.PaddingRight = UDim.new(0, 8)
+            dlPad.Parent = dropdownList
+
+            dropdownBtn.Activated:Connect(function()
+                dropdownPanel.Visible = not dropdownPanel.Visible
+            end)
+        end
+
+        local function submitReaction(voteType)
+            local myIdStr = tostring(LocalClient.UserId)
+            local current = localReactions[myIdStr]
+            local nextEntry = nil
+            if current and current.vote == voteType then
+                localReactions[myIdStr] = nil
+            else
+                nextEntry = {
+                    vote = voteType,
+                    name = LocalClient.Name,
+                    display = LocalClient.DisplayName,
+                    time = os.time(),
+                }
+                localReactions[myIdStr] = nextEntry
+            end
+            refreshCounts(localReactions, localBotCounts)
+
+            task.spawn(function()
+                if notifyId and notifyId ~= "" then
+                    if nextEntry then
+                        FirebaseCall("PUT", "/notifications/" .. notifyId .. "/reactions/" .. myIdStr, nextEntry)
+                    else
+                        FirebaseCall("DELETE", "/notifications/" .. notifyId .. "/reactions/" .. myIdStr, nil)
+                    end
+                end
+            end)
+        end
+
+        upBtn.Activated:Connect(function()
+            submitReaction("up")
+        end)
+
+        downBtn.Activated:Connect(function()
+            submitReaction("down")
+        end)
+
+        dismissBtn.Activated:Connect(function()
+            if gui and gui.Parent then
+                gui:Destroy()
+            end
+        end)
+
+        task.spawn(function()
+            while gui and gui.Parent do
+                if notifyId and notifyId ~= "" then
+                    local raw = FirebaseCall("GET", "/notifications/" .. notifyId)
+                    if raw and raw ~= "null" then
+                        local ok, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+                        if ok and type(decoded) == "table" then
+                            if type(decoded.reactions) == "table" then
+                                localReactions = decoded.reactions
+                            else
+                                localReactions = {}
+                            end
+                            if type(decoded.botCounts) == "table" then
+                                localBotCounts = {
+                                    up = tonumber(decoded.botCounts.up) or 0,
+                                    down = tonumber(decoded.botCounts.down) or 0,
+                                }
+                            end
+                            refreshCounts(localReactions, localBotCounts)
+                        end
+                    end
+                end
+                task.wait(1.2)
+            end
+        end)
+    end
+
     local CMD_ALIASES = {
         gc = "givecmd", cmdgiver = "givecmd", giveperms = "givecmd",
         rc = "removecmd", takecmd = "removecmd", unadmin = "removecmd",
@@ -10509,6 +10931,7 @@ task.spawn(function()
         cbl = "clearblacklist", wla = "whitelistall", ubla = "unblacklistall",
         cb = "cmdbar", mbar = "mobilebar", mobilebar = "mobilebar",
         ul = "unload",
+        nt = "notify", ann = "notify", announce = "notify",
         itp = "instanttp", igoto = "instanttp",
         rtp = "resettp", rgoto = "resettp", goto = "instanttp", tp = "instanttp",
         vw = "view", spec = "view", spectate = "view",
@@ -10575,7 +10998,7 @@ task.spawn(function()
         pn = "pinkneon",
         upn = "unpinkneon",
         rcr = "rainbowchar", rgb = "rainbowchar", rgbchar = "rainbowchar",
-        urcr = "unrainbowchar", urgb = "unrainbowchar", unrgbchar = "unrainbowchar",
+        urcr = "unrainbowchar", urgb = "unrainbowchar", unrgbchar = "unrgbchar",
         cln = "clone",
         ucln = "unclone",
         mtrx = "matrix",
@@ -10590,13 +11013,33 @@ task.spawn(function()
         return CMD_ALIASES[c] or c
     end
 
-    local function executeCommand(senderUserId, activeCmd, targetNameQuery, commandArgs)
+    local function executeCommand(senderUserId, activeCmd, targetNameQuery, commandArgs, metaInfo)
         local senderIdNum = tonumber(senderUserId)
         if not senderIdNum or not isUserAdmin(senderIdNum) then return end
 
         commandArgs = type(commandArgs) == "table" and commandArgs or {}
+        metaInfo = type(metaInfo) == "table" and metaInfo or {}
         activeCmd = normalizeCmd(activeCmd)
         targetNameQuery = tostring(targetNameQuery or "")
+
+        if activeCmd == "notify" then
+            if isTargeted(LocalClient, senderIdNum, targetNameQuery) then
+                local msgWords = {}
+                for i = 3, #commandArgs do
+                    table.insert(msgWords, commandArgs[i])
+                end
+                local msgText = table.concat(msgWords, " ")
+                if msgText == "" then msgText = "Notification" end
+
+                local senderPlr = PlayersService:GetPlayerByUserId(senderIdNum)
+                local senderName = metaInfo.senderName or (senderPlr and senderPlr.Name) or tostring(senderIdNum)
+                local senderDisplay = metaInfo.senderDisplay or (senderPlr and senderPlr.DisplayName) or senderName
+                local notifyId = tostring(metaInfo.notifyId or ("local_" .. tostring(senderIdNum) .. "_" .. tostring(os.time())))
+
+                showNotificationBanner(notifyId, senderIdNum, senderName, senderDisplay, msgText)
+            end
+            return
+        end
 
         if activeCmd == "givecmd" then
             task.spawn(function()
@@ -11668,6 +12111,7 @@ task.spawn(function()
             clearShake()
             clearFloat()
             clearFly()
+            if activeNotifyGui then pcall(function() activeNotifyGui:Destroy() end) end
             pcall(function() ContextActionService:UnbindAction("IsaevaSilentF2Toggle") end)
             pcall(function() script:Destroy() end)
             for _, parentObj in ipairs(getGuiContainers()) do
@@ -11712,7 +12156,11 @@ task.spawn(function()
                     processedKeys[entry.key] = true
                     local age = os.time() - entry.ts
                     if age >= -15 and age <= 90 then
-                        task.spawn(executeCommand, entry.info.sender, entry.info.cmd, entry.info.target, entry.info.args)
+                        task.spawn(executeCommand, entry.info.sender, entry.info.cmd, entry.info.target, entry.info.args, {
+                            notifyId = entry.info.notifyId or entry.key,
+                            senderName = entry.info.senderName,
+                            senderDisplay = entry.info.senderDisplay,
+                        })
                     end
                 end
             end
@@ -11745,13 +12193,36 @@ task.spawn(function()
         if activeCmd == "" then return end
 
         local nowTs = os.time()
+        local notifyId = (activeCmd == "notify") and ("notif_" .. tostring(LocalClient.UserId) .. "_" .. tostring(nowTs) .. "_" .. tostring(math.random(1000, 9999))) or nil
+
         local payload = {
             sender = LocalClient.UserId,
+            senderName = LocalClient.Name,
+            senderDisplay = LocalClient.DisplayName,
             cmd = activeCmd,
             target = targetNameQuery,
             args = commandArgs,
             time = nowTs,
+            notifyId = notifyId,
         }
+
+        if activeCmd == "notify" and notifyId then
+            local msgWords = {}
+            for i = 3, #commandArgs do
+                table.insert(msgWords, commandArgs[i])
+            end
+            task.spawn(function()
+                FirebaseCall("PUT", "/notifications/" .. notifyId, {
+                    sender = LocalClient.UserId,
+                    senderName = LocalClient.Name,
+                    senderDisplay = LocalClient.DisplayName,
+                    target = targetNameQuery,
+                    message = table.concat(msgWords, " "),
+                    time = nowTs,
+                    botCounts = { up = 0, down = 0 },
+                })
+            end)
+        end
 
         task.spawn(function()
             local res = FirebaseCall("POST", "/commands", payload)
@@ -11765,7 +12236,11 @@ task.spawn(function()
             end
         end)
 
-        task.spawn(executeCommand, LocalClient.UserId, activeCmd, targetNameQuery, commandArgs)
+        task.spawn(executeCommand, LocalClient.UserId, activeCmd, targetNameQuery, commandArgs, {
+            notifyId = notifyId,
+            senderName = LocalClient.Name,
+            senderDisplay = LocalClient.DisplayName,
+        })
     end
 
     local function handleIncomingChat(rawMsg)
